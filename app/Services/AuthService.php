@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Student;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -34,6 +35,7 @@ class AuthService
                 'roles' => $user->getRoleNames(),
                 'permissions' => $user->getAllPermissions()->pluck('name'),
                 'teacher' => $this->linkedTeacherSummary($user),
+                'children' => $this->linkedChildrenSummary($user),
             ],
             'token' => $token,
             'session_timeout_minutes' => config('auth.frontend_session_timeout'),
@@ -58,6 +60,7 @@ class AuthService
             'roles' => $user->getRoleNames(),
             'permissions' => $user->getAllPermissions()->pluck('name'),
             'teacher' => $this->linkedTeacherSummary($user),
+            'children' => $this->linkedChildrenSummary($user),
             'session_timeout_minutes' => config('auth.frontend_session_timeout'),
             'token_expires_in_minutes' => config('sanctum.expiration'),
         ];
@@ -77,6 +80,36 @@ class AuthService
             'id' => $linkedTeacher->id,
             'full_name' => $linkedTeacher->full_name,
         ];
+    }
+
+    /**
+     * The Santri an Akun Wali is the guardian of — what the portal's child card
+     * reads, and the identity every later wali screen scopes itself by. Always a
+     * list, empty for an account with none: the frontend renders one card per
+     * entry, so a silent single-pick would hide a child from his parent.
+     *
+     * A Santri who has left or graduated stays on the list with his status; only
+     * a soft-deleted record drops out.
+     *
+     * @return list<array{id: string, full_name: string, class_level: string|null, program: string, status: string, entry_date: string|null}>
+     */
+    private function linkedChildrenSummary(User $user): array
+    {
+        return Student::query()
+            ->with('classLevel')
+            ->where('guardian_user_id', $user->id)
+            ->orderBy('entry_date')
+            ->orderBy('full_name')
+            ->get()
+            ->map(fn (Student $child): array => [
+                'id' => $child->id,
+                'full_name' => $child->full_name,
+                'class_level' => $child->classLevel?->label,
+                'program' => $child->program,
+                'status' => $child->status,
+                'entry_date' => $child->entry_date?->toDateString(),
+            ])
+            ->all();
     }
 
     /**
