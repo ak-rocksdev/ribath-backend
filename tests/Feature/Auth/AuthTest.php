@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\ClassLevel;
+use App\Models\Student;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -148,4 +150,167 @@ test('inactive user is rejected on login', function () {
     ]);
 
     $response->assertUnauthorized();
+});
+
+/*
+ * Daftar anak milik wali ikut di payload auth.
+ *
+ * Dua jalur diuji terpisah dengan sengaja: AuthService membangun bentuk user di
+ * dua tempat yang disalin tangan — getAuthenticatedUser() untuk /auth/me dan blok
+ * inline di attemptLogin() untuk /auth/login. Menambahkan `children` hanya di satu
+ * tempat membuat wali yang baru login tidak melihat anaknya sampai me-refresh.
+ */
+
+function waliDenganAnak(array $atribusiAnak = []): array
+{
+    $kelas = ClassLevel::factory()->create(['label' => 'Ibtida 1']);
+
+    $wali = User::factory()->create([
+        'email' => 'wali@test.com',
+        'password' => bcrypt('password123'),
+    ]);
+
+    $anak = Student::factory()->create(array_merge([
+        'school_id' => $kelas->school_id,
+        'guardian_user_id' => $wali->id,
+        'class_level_id' => $kelas->id,
+        'full_name' => 'Muhammad Abdurrahman Gesit',
+        'program' => 'regular',
+        'status' => 'active',
+        'entry_date' => '2026-06-17',
+    ], $atribusiAnak));
+
+    return [$wali, $anak, $kelas];
+}
+
+test('login membawa daftar anak milik wali', function () {
+    [$wali] = waliDenganAnak();
+
+    $response = $this->postJson('/api/v1/auth/login', [
+        'email' => $wali->email,
+        'password' => 'password123',
+    ]);
+
+    $response->assertOk()
+        ->assertJsonCount(1, 'data.user.children')
+        ->assertJsonPath('data.user.children.0.full_name', 'Muhammad Abdurrahman Gesit')
+        ->assertJsonPath('data.user.children.0.class_level', 'Ibtida 1')
+        ->assertJsonPath('data.user.children.0.program', 'regular')
+        ->assertJsonPath('data.user.children.0.status', 'active')
+        ->assertJsonPath('data.user.children.0.entry_date', '2026-06-17')
+        ->assertJsonPath('data.user.children.0.id', Student::where('guardian_user_id', $wali->id)->value('id'));
+});
+
+test('auth/me membawa daftar anak yang sama', function () {
+    [$wali] = waliDenganAnak();
+
+    $response = $this->actingAs($wali)->getJson('/api/v1/auth/me');
+
+    $response->assertOk()
+        ->assertJsonCount(1, 'data.children')
+        ->assertJsonPath('data.children.0.full_name', 'Muhammad Abdurrahman Gesit')
+        ->assertJsonPath('data.children.0.class_level', 'Ibtida 1');
+});
+
+test('wali dengan dua anak mendapat keduanya, terurut berdasarkan tanggal masuk', function () {
+    // Anak yang masuk BELAKANGAN dibuat LEBIH DULU: kalau urutannya hanya
+    // mengikuti urutan penyisipan, test ini gagal.
+    [$wali, , $kelas] = waliDenganAnak([
+        'full_name' => 'Kakak Masuk Duluan',
+        'entry_date' => '2026-06-17',
+    ]);
+
+    $adik = Student::factory()->create([
+        'school_id' => $kelas->school_id,
+        'guardian_user_id' => $wali->id,
+        'class_level_id' => $kelas->id,
+        'full_name' => 'Adik Masuk Belakangan',
+        'entry_date' => '2026-09-01',
+    ]);
+    $adik->forceFill(['created_at' => now()->subYear()])->save();
+
+    $response = $this->actingAs($wali)->getJson('/api/v1/auth/me');
+
+    $response->assertJsonCount(2, 'data.children')
+        ->assertJsonPath('data.children.0.full_name', 'Kakak Masuk Duluan')
+        ->assertJsonPath('data.children.1.full_name', 'Adik Masuk Belakangan');
+});
+
+test('dua anak yang masuk pada hari sama diurutkan berdasarkan nama', function () {
+    [$wali, , $kelas] = waliDenganAnak([
+        'full_name' => 'Zulfikar',
+        'entry_date' => '2026-06-17',
+    ]);
+
+    Student::factory()->create([
+        'school_id' => $kelas->school_id,
+        'guardian_user_id' => $wali->id,
+        'class_level_id' => $kelas->id,
+        'full_name' => 'Abdullah',
+        'entry_date' => '2026-06-17',
+    ]);
+
+    $response = $this->actingAs($wali)->getJson('/api/v1/auth/me');
+
+    $response->assertJsonPath('data.children.0.full_name', 'Abdullah')
+        ->assertJsonPath('data.children.1.full_name', 'Zulfikar');
+});
+
+test('anak wali lain tidak ikut terbawa', function () {
+    [$wali, , $kelas] = waliDenganAnak();
+
+    $waliLain = User::factory()->create(['email' => 'wali-lain@test.com']);
+    Student::factory()->create([
+        'school_id' => $kelas->school_id,
+        'guardian_user_id' => $waliLain->id,
+        'class_level_id' => $kelas->id,
+        'full_name' => 'Anak Wali Lain',
+    ]);
+
+    $response = $this->actingAs($wali)->getJson('/api/v1/auth/me');
+
+    $response->assertJsonCount(1, 'data.children')
+        ->assertJsonMissing(['full_name' => 'Anak Wali Lain']);
+});
+
+test('santri yang akunnya sendiri milik wali tidak dianggap anaknya', function () {
+    // students.user_id adalah akun milik SANTRI, bukan walinya. Memakai FK yang
+    // keliru akan membuat santri ini muncul sebagai "anak" dari akun tersebut.
+    [$wali, , $kelas] = waliDenganAnak();
+
+    Student::factory()->create([
+        'school_id' => $kelas->school_id,
+        'guardian_user_id' => null,
+        'user_id' => $wali->id,
+        'class_level_id' => $kelas->id,
+        'full_name' => 'Santri Pemilik Akun',
+    ]);
+
+    $response = $this->actingAs($wali)->getJson('/api/v1/auth/me');
+
+    $response->assertJsonCount(1, 'data.children')
+        ->assertJsonMissing(['full_name' => 'Santri Pemilik Akun']);
+});
+
+test('akun tanpa anak tertaut mendapat children kosong, bukan null', function () {
+    $response = $this->actingAs($this->adminUser)->getJson('/api/v1/auth/me');
+
+    $response->assertOk()->assertJsonPath('data.children', []);
+});
+
+test('santri yang dihapus tidak ikut, santri lulus tetap ikut', function () {
+    [$wali, $anak, $kelas] = waliDenganAnak(['status' => 'graduated']);
+
+    Student::factory()->create([
+        'school_id' => $kelas->school_id,
+        'guardian_user_id' => $wali->id,
+        'class_level_id' => $kelas->id,
+        'full_name' => 'Santri Yang Dihapus',
+    ])->delete();
+
+    $response = $this->actingAs($wali)->getJson('/api/v1/auth/me');
+
+    $response->assertJsonCount(1, 'data.children')
+        ->assertJsonPath('data.children.0.status', 'graduated')
+        ->assertJsonPath('data.children.0.id', $anak->id);
 });
