@@ -95,11 +95,11 @@ class AuthService
      */
     private function linkedChildrenSummary(User $user): array
     {
-        return Student::query()
+        return $user->guardianStudents()
             ->with('classLevel')
-            ->where('guardian_user_id', $user->id)
             ->orderBy('entry_date')
             ->orderBy('full_name')
+            ->orderBy('id')
             ->get()
             ->map(fn (Student $child): array => [
                 'id' => $child->id,
