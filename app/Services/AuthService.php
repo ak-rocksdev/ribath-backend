@@ -87,7 +87,10 @@ class AuthService
         // TransientToken (sesi tanpa token sungguhan, mis. actingAs) tidak punya
         // properti `name`; membacanya langsung melempar dan membuat /auth/me 500.
         if (! $token instanceof PersonalAccessToken || $token->name !== config('impersonation.token_name')) {
-            return ['active' => false];
+            // Bukan sesi samaran. UI tetap perlu tahu apakah akun ini boleh
+            // memulai penyamaran, supaya tombolnya tidak ditawarkan kepada
+            // orang yang pasti akan ditolak.
+            return ['active' => false, 'can_start' => $this->mayStartImpersonation($user)];
         }
 
         $sesi = ImpersonationSession::with('impersonator')
@@ -97,17 +100,33 @@ class AuthService
             ->first();
 
         if (! $sesi) {
-            return ['active' => false];
+            return ['active' => false, 'can_start' => $this->mayStartImpersonation($user)];
         }
 
         return [
             'active' => true,
+            // Tidak boleh berantai: sesi samaran tidak memulai penyamaran baru.
+            'can_start' => false,
             'by' => [
                 'id' => $sesi->impersonator->id,
                 'name' => $sesi->impersonator->name,
                 'email' => $sesi->impersonator->email,
             ],
         ];
+    }
+
+    /**
+     * Syaratnya dua, bukan salah satu: super_admin DAN ada di daftar izin.
+     * Aturan yang sama ditegakkan ulang di ImpersonationService saat penyamaran
+     * benar-benar dimulai — yang di sini hanya menentukan tampil atau tidaknya UI.
+     */
+    private function mayStartImpersonation(User $user): bool
+    {
+        $diizinkan = config('impersonation.allowed_emails', []);
+
+        return $diizinkan !== []
+            && in_array($user->email, $diizinkan, true)
+            && $user->hasRole('super_admin');
     }
 
     /**

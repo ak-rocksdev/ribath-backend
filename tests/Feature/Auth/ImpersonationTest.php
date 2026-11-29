@@ -196,3 +196,27 @@ it('menolak semua penyamaran ketika daftar izin kosong', function () {
         ->postJson("/api/v1/auth/impersonate/{$this->wali->id}")
         ->assertForbidden();
 });
+
+it('menyatakan siapa yang boleh memulai penyamaran, agar UI tidak menawarkan tombol yang pasti ditolak', function () {
+    $this->withToken(tokenUntuk($this->admin))->getJson('/api/v1/auth/me')
+        ->assertOk()
+        ->assertJsonPath('data.impersonation.can_start', true);
+
+    app('auth')->forgetGuards();
+
+    $this->withToken(tokenUntuk($this->wali))->getJson('/api/v1/auth/me')
+        ->assertOk()
+        ->assertJsonPath('data.impersonation.can_start', false);
+});
+
+it('tidak menawarkan tombol penyamaran pada sesi yang sedang menyamar', function () {
+    $tokenSamaran = $this->withToken(tokenUntuk($this->admin))
+        ->postJson("/api/v1/auth/impersonate/{$this->wali->id}")
+        ->json('data.token');
+
+    app('auth')->forgetGuards();
+
+    $this->withToken($tokenSamaran)->getJson('/api/v1/auth/me')
+        ->assertOk()
+        ->assertJsonPath('data.impersonation.can_start', false);
+});
