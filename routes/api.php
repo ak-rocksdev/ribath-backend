@@ -30,6 +30,7 @@ use App\Http\Controllers\Api\Akademik\ReportCardController;
 use App\Http\Controllers\Api\Akademik\ReportCardPdfController;
 use App\Http\Controllers\Api\Akademik\StudentGradeController;
 use App\Http\Controllers\Api\Auth\AuthController;
+use App\Http\Controllers\Api\Auth\ImpersonationController;
 use App\Http\Controllers\Api\Keuangan\BillController;
 use App\Http\Controllers\Api\Keuangan\CashBookActivityLogController;
 use App\Http\Controllers\Api\Keuangan\CashBookCategoryController;
@@ -67,6 +68,14 @@ Route::prefix('v1')->group(function () {
                 Route::get('me', [AuthController::class, 'me']);
                 Route::put('change-password', [AuthController::class, 'changePassword']);
             });
+
+        // Penyamaran pengguna. Hanya akun super_admin yang emailnya ada di
+        // IMPERSONATION_ALLOWED_EMAILS; aturannya ditegakkan di
+        // ImpersonationService, bukan di sini, agar satu tempat saja.
+        Route::middleware('auth:sanctum')->group(function () {
+            Route::post('impersonate/stop', [ImpersonationController::class, 'stop']);
+            Route::post('impersonate/{user}', [ImpersonationController::class, 'start']);
+        });
     });
 
     // PSB Registration Management routes

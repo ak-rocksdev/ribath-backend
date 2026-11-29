@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Student;
+use App\Models\ImpersonationSession;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -25,18 +26,7 @@ class AuthService
         $token = $user->createToken('auth-token')->plainTextToken;
 
         return [
-            'user' => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-                'phone' => $user->phone,
-                'is_active' => $user->is_active,
-                'must_change_password' => $user->must_change_password,
-                'roles' => $user->getRoleNames(),
-                'permissions' => $user->getAllPermissions()->pluck('name'),
-                'teacher' => $this->linkedTeacherSummary($user),
-                'children' => $this->linkedChildrenSummary($user),
-            ],
+            'user' => $this->userPayload($user),
             'token' => $token,
             'session_timeout_minutes' => config('auth.frontend_session_timeout'),
             'token_expires_in_minutes' => config('sanctum.expiration'),
@@ -50,6 +40,21 @@ class AuthService
 
     public function getAuthenticatedUser(User $user): array
     {
+        return $this->userPayload($user) + [
+            'session_timeout_minutes' => config('auth.frontend_session_timeout'),
+            'token_expires_in_minutes' => config('sanctum.expiration'),
+        ];
+    }
+
+    /**
+     * Satu-satunya tempat bentuk user ditulis.
+     *
+     * Respons login dan /auth/me dulu menyusunnya sendiri-sendiri, dan field
+     * yang lupa ditambahkan di salah satunya membuat "baru login" berbeda dari
+     * "setelah refresh". Dikunci oleh tests/Feature/Auth/AuthPayloadShapeTest.php.
+     */
+    private function userPayload(User $user): array
+    {
         return [
             'id' => $user->id,
             'name' => $user->name,
@@ -61,8 +66,47 @@ class AuthService
             'permissions' => $user->getAllPermissions()->pluck('name'),
             'teacher' => $this->linkedTeacherSummary($user),
             'children' => $this->linkedChildrenSummary($user),
-            'session_timeout_minutes' => config('auth.frontend_session_timeout'),
-            'token_expires_in_minutes' => config('sanctum.expiration'),
+            'impersonation' => $this->impersonationState($user),
+        ];
+    }
+
+    /**
+     * Keadaan penyamaran sesi ini. UI memakainya untuk memasang spanduk yang
+     * mengingatkan bahwa tindakan saat ini tercatat atas nama orang lain.
+     *
+     * Dibaca langsung dari tabel, bukan lewat ImpersonationService, karena
+     * service itu sendiri memanggil AuthService untuk menyusun payload —
+     * memanggil baliknya akan melingkar.
+     *
+     * @return array<string, mixed>
+     */
+    private function impersonationState(User $user): array
+    {
+        $token = $user->currentAccessToken();
+
+        // TransientToken (sesi tanpa token sungguhan, mis. actingAs) tidak punya
+        // properti `name`; membacanya langsung melempar dan membuat /auth/me 500.
+        if (! $token instanceof PersonalAccessToken || $token->name !== config('impersonation.token_name')) {
+            return ['active' => false];
+        }
+
+        $sesi = ImpersonationSession::with('impersonator')
+            ->where('impersonated_id', $user->id)
+            ->whereNull('ended_at')
+            ->latest('started_at')
+            ->first();
+
+        if (! $sesi) {
+            return ['active' => false];
+        }
+
+        return [
+            'active' => true,
+            'by' => [
+                'id' => $sesi->impersonator->id,
+                'name' => $sesi->impersonator->name,
+                'email' => $sesi->impersonator->email,
+            ],
         ];
     }
 
