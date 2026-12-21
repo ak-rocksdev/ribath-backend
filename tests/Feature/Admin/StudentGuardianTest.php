@@ -158,3 +158,15 @@ test('manual student creation atomically links multiple existing guardians', fun
     $this->postJson('/api/v1/students', $payload)->assertUnprocessable();
     $this->putJson("/api/v1/students/{$student->id}", ['guardian_user_id' => null])->assertUnprocessable();
 });
+
+test('non-numeric or oversized guardian ids are a validation error, not a server error', function (mixed $badId): void {
+    $this->actingAs($this->admin)->postJson('/api/v1/students', [
+        'full_name' => 'Santri Validasi',
+        'birth_date' => '2014-01-01',
+        'gender' => 'L',
+        'program' => 'regular',
+        'guardian_user_ids' => [$badId],
+    ])->assertUnprocessable()->assertJsonValidationErrors('guardian_user_ids.0');
+
+    $this->assertDatabaseMissing('students', ['full_name' => 'Santri Validasi']);
+})->with(['abc', '99999999999999999999']);

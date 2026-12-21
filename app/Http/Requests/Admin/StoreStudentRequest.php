@@ -30,7 +30,7 @@ class StoreStudentRequest extends FormRequest
             'notes' => ['nullable', 'string'],
             'guardian_user_id' => ['missing'],
             'guardian_user_ids' => ['sometimes', 'array'],
-            'guardian_user_ids.*' => ['required', 'integer', 'distinct', function (string $attribute, mixed $value, Closure $fail): void {
+            'guardian_user_ids.*' => ['bail', 'required', 'integer', 'distinct', function (string $attribute, mixed $value, Closure $fail): void {
                 $eligible = User::whereKey($value)
                     ->where('school_id', School::activeOrFail()->id)
                     ->where('is_active', true)
