@@ -50,6 +50,7 @@ use App\Http\Controllers\Api\Public\StudentCompletionController;
 use App\Http\Controllers\Api\Tahfidz\MemorizationLogController;
 use App\Http\Controllers\Api\Tahfidz\MemorizationTargetController;
 use App\Http\Controllers\Api\Tahfidz\MentoredStudentController;
+use App\Http\Controllers\Api\Wali\ChildScheduleController;
 use App\Http\Middleware\EnsureRequiredPasswordChangeIsCompleted;
 use Illuminate\Support\Facades\Route;
 
@@ -288,6 +289,12 @@ Route::prefix('v1')->group(function () {
         Route::get('/{teachingSchedule}', [AttendanceScheduleController::class, 'show'])
             ->middleware('permission:view-attendance|view-own-attendance');
     });
+
+    // Jadwal Anak: the active semester's weekly schedule of one child linked
+    // to the requesting wali; ownership re-checked on every request
+    // (WaliScheduleService)
+    Route::get('/wali/children/{student}/schedule', [ChildScheduleController::class, 'show'])
+        ->middleware(['auth:sanctum', 'permission:view-own-child-schedules']);
 
     // Jadwal Saya: the Jadwal Mengajar the user's own Ustadz holds now
     // (MyTeachingScheduleService), never the school's whole schedule

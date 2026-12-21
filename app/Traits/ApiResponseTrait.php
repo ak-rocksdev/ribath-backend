@@ -16,7 +16,7 @@ trait ApiResponseTrait
         ], $code);
     }
 
-    protected function errorResponse(string $message = 'An error occurred', mixed $errors = null, int $code = 400): JsonResponse
+    protected function errorResponse(string $message = 'An error occurred', mixed $errors = null, int $code = 400, ?string $errorCode = null): JsonResponse
     {
         $response = [
             'success' => false,
@@ -25,6 +25,10 @@ trait ApiResponseTrait
 
         if ($errors !== null) {
             $response['errors'] = $errors;
+        }
+
+        if ($errorCode !== null) {
+            $response['code'] = $errorCode;
         }
 
         return response()->json($response, $code);
