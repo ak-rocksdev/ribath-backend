@@ -50,8 +50,9 @@ use App\Http\Controllers\Api\Public\StudentCompletionController;
 use App\Http\Controllers\Api\Tahfidz\MemorizationLogController;
 use App\Http\Controllers\Api\Tahfidz\MemorizationTargetController;
 use App\Http\Controllers\Api\Tahfidz\MentoredStudentController;
-use App\Http\Controllers\Api\Wali\ChildScheduleController;
 use App\Http\Controllers\Api\Wali\ChildFinanceController;
+use App\Http\Controllers\Api\Wali\ChildPaymentProofSubmissionController;
+use App\Http\Controllers\Api\Wali\ChildScheduleController;
 use App\Http\Middleware\EnsureRequiredPasswordChangeIsCompleted;
 use Illuminate\Support\Facades\Route;
 
@@ -297,9 +298,12 @@ Route::prefix('v1')->group(function () {
     Route::get('/wali/children/{student}/schedule', [ChildScheduleController::class, 'show'])
         ->middleware(['auth:sanctum', 'permission:view-own-child-schedules']);
 
-    Route::middleware(['auth:sanctum', 'role:wali_santri'])->prefix('wali/children/{student}')->group(function () {
+    Route::middleware(['auth:sanctum', 'role:wali_santri', 'permission:access-own-child-finance'])->prefix('wali/children/{student}')->group(function () {
         Route::get('/bills', [ChildFinanceController::class, 'bills']);
         Route::get('/payments', [ChildFinanceController::class, 'payments']);
+        Route::get('/payment-proof-submissions', [ChildPaymentProofSubmissionController::class, 'index']);
+        Route::post('/bills/{bill}/payment-proof-submissions', [ChildPaymentProofSubmissionController::class, 'store']);
+        Route::get('/payment-proof-submissions/{submission}/proof', [ChildPaymentProofSubmissionController::class, 'proof']);
     });
 
     // Jadwal Saya: the Jadwal Mengajar the user's own Ustadz holds now

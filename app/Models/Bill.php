@@ -73,6 +73,11 @@ class Bill extends Model
         return $this->hasMany(StudentPayment::class);
     }
 
+    public function proofSubmissions(): HasMany
+    {
+        return $this->hasMany(PaymentProofSubmission::class);
+    }
+
     public function scopeForPeriod(Builder $q, string $month): Builder
     {
         // $month format YYYY-MM. Bills whose period_start falls in that month.

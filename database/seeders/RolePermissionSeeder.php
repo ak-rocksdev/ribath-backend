@@ -61,6 +61,7 @@ class RolePermissionSeeder extends Seeder
             'view-schedules',
             'manage-schedules',
             'view-own-child-schedules',
+            'access-own-child-finance',
 
             // School Profile
             'manage-school-profile',
@@ -158,7 +159,7 @@ class RolePermissionSeeder extends Seeder
         ]);
 
         $wali = Role::firstOrCreate(['name' => 'wali_santri']);
-        $wali->givePermissionTo('view-own-child-schedules');
+        $wali->givePermissionTo(['view-own-child-schedules', 'access-own-child-finance']);
 
         $this->seedDefaultAdmin($superAdmin);
     }
