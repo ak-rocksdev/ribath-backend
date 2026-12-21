@@ -3,6 +3,7 @@
 namespace App\Services\Keuangan;
 
 use App\Models\Bill;
+use App\Models\PaymentProofSubmission;
 use App\Models\School;
 use App\Models\StudentPayment;
 use App\Models\User;
@@ -16,6 +17,8 @@ class WaliFinanceService
         $schoolId = $this->authorizeChild($wali, $studentId);
 
         return Bill::query()->where('student_id', $studentId)->where('school_id', $schoolId)
+            ->withExists(['proofSubmissions as has_pending_submission' => fn ($query) => $query
+                ->where('school_id', $schoolId)->where('status', PaymentProofSubmission::STATUS_PENDING)])
             ->with([
                 'assignment' => fn ($query) => $query->where('school_id', $schoolId)->where('student_id', $studentId),
                 'assignment.feeType' => fn ($query) => $query->where('school_id', $schoolId),
@@ -30,7 +33,7 @@ class WaliFinanceService
                 'paid_amount' => $bill->paid_amount,
                 'remaining_amount' => max(0, $bill->expected_amount - $bill->paid_amount),
                 'status' => $bill->status,
-                'has_pending_submission' => false,
+                'has_pending_submission' => $bill->has_pending_submission,
             ]);
     }
 
@@ -54,7 +57,7 @@ class WaliFinanceService
             ]);
     }
 
-    private function authorizeChild(User $wali, string $studentId): string
+    public function authorizeChild(User $wali, string $studentId): string
     {
         abort_unless(Str::isUuid($studentId), 404);
         $schoolId = School::activeOrFail()->id;

@@ -8,6 +8,7 @@ use App\Http\Resources\Keuangan\BillResource;
 use App\Models\Bill;
 use App\Models\FeeActivityLog;
 use App\Models\School;
+use App\Services\Keuangan\BillDeletionService;
 use App\Services\Keuangan\BillGeneratorService;
 use App\Traits\EnsuresActiveSchoolTenancy;
 use Carbon\Carbon;
@@ -174,20 +175,13 @@ class BillController extends Controller
         };
     }
 
-    public function destroy(Bill $bill): JsonResponse
+    public function destroy(Bill $bill, BillDeletionService $deletion): JsonResponse
     {
-        $this->ensureBelongsToActiveSchool($bill);
+        $conflict = $deletion->delete($bill->id);
 
-        if ($bill->payments()->exists()) {
-            return $this->errorResponse(
-                'Tidak dapat menghapus tagihan yang sudah memiliki pembayaran. Batalkan pembayaran dulu.',
-                code: 409
-            );
-        }
-
-        $bill->delete();
-
-        return $this->successResponse(null, 'Bill deleted');
+        return $conflict === null
+            ? $this->successResponse(null, 'Bill deleted')
+            : $this->errorResponse($conflict, code: 409);
     }
 
     private function applyFilters($query, Request $request): void

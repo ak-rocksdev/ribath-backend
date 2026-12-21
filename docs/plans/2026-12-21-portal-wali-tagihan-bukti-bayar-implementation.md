@@ -54,6 +54,12 @@ T1–T4 backend: endpoint wali (`routes/api.php`, controller `app/Http/Controlle
 
 **Gate storage T2:** `config/filesystems.php` menetapkan disk `local` dengan `throw=false`; helper bukti manual saat ini mengabaikan hasil `putFileAs()`. Jangan salin perilaku itu. Assert write `false` **dan** exception sama-sama menghasilkan 5xx tanpa row/pending dan tanpa mengubah saldo; respons sukses hanya setelah write dan commit terkonfirmasi. Uji multipart tepat 5 MiB (5.242.880 byte) via jalur reverse proxy/PHP di T7, bukan hanya Laravel test client.
 
+#### Operasional storage privat (T2)
+
+- Jika cleanup gagal atau hasil commit tidak diketahui, perlakukan file sebagai kandidat rekonsiliasi, bukan langsung dihapus. Jangan mencatat path atau payload di log aplikasi.
+- Saat jalur submit ditutup dan request yang sedang berjalan sudah selesai, inventaris **read-only** hanya di disk `local` prefix `payment_proof_submissions/`. Abaikan file berumur kurang dari 24 jam; cocokkan path lengkap dengan `payment_proof_submissions.proof_path` dari database aktif dan ulangi pemeriksaan sebelum tindakan apa pun. Jika database tidak dapat diverifikasi, hentikan.
+- Jangan hapus file yang masih direferensikan apa pun status pengajuannya. Kandidat tanpa referensi ditangani admin setelah backup dan persetujuan; tidak ada sweep otomatis atau penghapusan saat deploy.
+
 ### T3 — Antrean, approve dan reject (backend)
 
 **Files:** buat `app/Http/Controllers/Api/Keuangan/PaymentProofSubmissionController.php`, `app/Http/Requests/Keuangan/RejectPaymentProofSubmissionRequest.php`, `tests/Feature/Keuangan/PaymentProofReviewTest.php`; ubah `PaymentProofSubmissionService.php`, `app/Services/Keuangan/StudentPaymentService.php`, `RolePermissionSeeder.php`, `routes/api.php`.
