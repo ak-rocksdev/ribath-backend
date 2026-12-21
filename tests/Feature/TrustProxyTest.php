@@ -16,6 +16,8 @@ test('local reverse proxy can forward the original https url and client ip', fun
             'X-Forwarded-Proto' => 'https',
             'X-Forwarded-For' => '203.0.113.10',
             'X-Forwarded-Prefix' => '/spoofed',
+            'X-Forwarded-Host' => 'attacker.example',
+            'X-Forwarded-Port' => '8443',
         ])
         ->get('http://api.ribath.ksgdev.cloud/proxy-test')
         ->assertOk()
