@@ -16,6 +16,8 @@ In production. Built here: auth, users/roles, school profile, master data (tahun
 
 Not yet built here (still on Supabase in the frontend): absensi, nilai, tahfidz, landing-page content, wali-santri portal.
 
+The end state is Laravel only, with no Supabase dependencies: the frontend must eventually remove `@supabase/*` packages, `VITE_SUPABASE_*` variables, `src/integrations/supabase/`, and `supabase/migrations/`. Migrate one feature at a time, improving the old design and adding features as requested. Once a feature moves to Laravel, remove its Supabase code in the same PR; keep one Laravel path, not parallel paths.
+
 Batch plan and history: `docs/ROADMAP-MIGRASI-BACKEND.md`. Per-feature designs and plans: `docs/plans/`, plus spec-kit and design docs in the frontend repo (`specs/`, `docs/superpowers/specs/`).
 
 ## Supabase is reference, not a spec
