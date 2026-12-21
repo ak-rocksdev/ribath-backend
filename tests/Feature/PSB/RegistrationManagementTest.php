@@ -723,3 +723,86 @@ test('can soft delete a registration', function () {
 
     $this->assertSoftDeleted('registrations', ['id' => $registration->id]);
 });
+
+// -------------------------------------------------------
+// Guardian relationship (guardian_student pivot)
+// -------------------------------------------------------
+
+test('accept links the new guardian through the pivot and keeps the response projection', function () {
+    $admin = createAdminUser();
+    seedClassLevels();
+    $period = RegistrationPeriod::factory()->create();
+    $registration = Registration::factory()->create([
+        'registration_period_id' => $period->id,
+        'status' => Registration::STATUS_INTERVIEW,
+        'registrant_type' => 'guardian',
+        'guardian_name' => 'Bapak Pivot',
+        'guardian_phone' => '081200001111',
+        'guardian_email' => 'pivot@test.com',
+    ]);
+
+    $response = $this->actingAs($admin)
+        ->postJson("/api/v1/psb/registrations/{$registration->id}/accept", [
+            'class_level' => 'tamhidi',
+        ])->assertOk();
+
+    $guardianId = $response->json('data.guardian_user.id');
+    $studentId = $response->json('data.student.id');
+    expect($response->json('data.student.guardian_user_id'))->toBe($guardianId);
+
+    $this->assertDatabaseHas('guardian_student', [
+        'student_id' => $studentId,
+        'user_id' => $guardianId,
+        'school_id' => $registration->school_id,
+    ]);
+
+    $this->actingAs(User::findOrFail($guardianId))
+        ->getJson('/api/v1/auth/me')
+        ->assertOk()
+        ->assertJsonPath('data.children.0.id', $studentId);
+});
+
+test('accept without guardian projects a null guardian_user_id and creates no link', function () {
+    $admin = createAdminUser();
+    seedClassLevels();
+    $period = RegistrationPeriod::factory()->create();
+    $registration = Registration::factory()->selfRegistered()->create([
+        'registration_period_id' => $period->id,
+        'status' => Registration::STATUS_INTERVIEW,
+    ]);
+
+    $response = $this->actingAs($admin)
+        ->postJson("/api/v1/psb/registrations/{$registration->id}/accept", [
+            'class_level' => 'tamhidi',
+        ])->assertOk();
+
+    expect($response->json('data.student'))->toHaveKey('guardian_user_id')
+        ->and($response->json('data.student.guardian_user_id'))->toBeNull();
+    $this->assertDatabaseCount('guardian_student', 0);
+});
+
+test('accept rolls back guardian account, student and link together when the fee snapshot fails', function () {
+    $admin = createAdminUser();
+    (new SchoolSeeder)->run();
+    (new ClassLevelSeeder)->run();
+    // No active academic year: the fee snapshot hard-fails after the link is written.
+    $period = RegistrationPeriod::factory()->create();
+    $registration = Registration::factory()->create([
+        'registration_period_id' => $period->id,
+        'status' => Registration::STATUS_INTERVIEW,
+        'registrant_type' => 'guardian',
+        'guardian_name' => 'Bapak Rollback',
+        'guardian_email' => 'rollback@test.com',
+    ]);
+    $usersBefore = User::count();
+
+    $this->actingAs($admin)
+        ->postJson("/api/v1/psb/registrations/{$registration->id}/accept", [
+            'class_level' => 'tamhidi',
+        ])->assertUnprocessable();
+
+    expect(User::count())->toBe($usersBefore);
+    $this->assertDatabaseMissing('students', ['registration_id' => $registration->id]);
+    $this->assertDatabaseCount('guardian_student', 0);
+    expect($registration->fresh()->status)->toBe(Registration::STATUS_INTERVIEW);
+});

@@ -233,6 +233,7 @@ test('the summary counts the accounts of the active school per status and role',
                     'super_admin' => 1,
                     'pengurus_pesantren' => 2,
                     'ustadz' => 2,
+                    'wali_santri' => 0,
                 ],
             ],
         ]);

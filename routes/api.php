@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\Admin\NotificationController;
 use App\Http\Controllers\Api\Admin\RoleController;
 use App\Http\Controllers\Api\Admin\SchoolController;
 use App\Http\Controllers\Api\Admin\StudentController;
+use App\Http\Controllers\Api\Admin\StudentGuardianController;
 use App\Http\Controllers\Api\Admin\SubjectBookController;
 use App\Http\Controllers\Api\Admin\SubjectCategoryController;
 use App\Http\Controllers\Api\Admin\TeacherController;
@@ -49,6 +50,7 @@ use App\Http\Controllers\Api\Public\StudentCompletionController;
 use App\Http\Controllers\Api\Tahfidz\MemorizationLogController;
 use App\Http\Controllers\Api\Tahfidz\MemorizationTargetController;
 use App\Http\Controllers\Api\Tahfidz\MentoredStudentController;
+use App\Http\Controllers\Api\Wali\ChildScheduleController;
 use App\Http\Middleware\EnsureRequiredPasswordChangeIsCompleted;
 use Illuminate\Support\Facades\Route;
 
@@ -119,6 +121,9 @@ Route::prefix('v1')->group(function () {
     Route::prefix('students')->middleware('auth:sanctum')->group(function () {
         Route::get('/', [StudentController::class, 'index'])->middleware('permission:view-students');
         Route::post('/', [StudentController::class, 'store'])->middleware('permission:create-students');
+        Route::get('/{student}/guardians', [StudentGuardianController::class, 'index'])->middleware(['permission:view-students', 'permission:view-users']);
+        Route::put('/{student}/guardians/{user}', [StudentGuardianController::class, 'store'])->middleware(['permission:edit-students', 'permission:view-users']);
+        Route::delete('/{student}/guardians/{user}', [StudentGuardianController::class, 'destroy'])->middleware(['permission:edit-students', 'permission:view-users']);
         Route::get('/{student}', [StudentController::class, 'show'])->middleware('permission:view-students');
         Route::put('/{student}', [StudentController::class, 'update'])->middleware('permission:edit-students');
         Route::delete('/{student}', [StudentController::class, 'destroy'])->middleware('permission:delete-students');
@@ -284,6 +289,12 @@ Route::prefix('v1')->group(function () {
         Route::get('/{teachingSchedule}', [AttendanceScheduleController::class, 'show'])
             ->middleware('permission:view-attendance|view-own-attendance');
     });
+
+    // Jadwal Anak: the active semester's weekly schedule of one child linked
+    // to the requesting wali; ownership re-checked on every request
+    // (WaliScheduleService)
+    Route::get('/wali/children/{student}/schedule', [ChildScheduleController::class, 'show'])
+        ->middleware(['auth:sanctum', 'permission:view-own-child-schedules']);
 
     // Jadwal Saya: the Jadwal Mengajar the user's own Ustadz holds now
     // (MyTeachingScheduleService), never the school's whole schedule

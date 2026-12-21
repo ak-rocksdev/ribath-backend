@@ -2,6 +2,9 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Models\School;
+use App\Models\User;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -9,7 +12,8 @@ class StoreStudentRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        return empty($this->input('guardian_user_ids'))
+            || ($this->user()->can('edit-students') && $this->user()->can('view-users'));
     }
 
     public function rules(): array
@@ -24,7 +28,18 @@ class StoreStudentRequest extends FormRequest
             'class_level' => ['nullable', 'string', 'exists:class_levels,slug'],
             'address' => ['nullable', 'string'],
             'notes' => ['nullable', 'string'],
-            'guardian_user_id' => ['nullable', 'exists:users,id'],
+            'guardian_user_id' => ['missing'],
+            'guardian_user_ids' => ['sometimes', 'array'],
+            'guardian_user_ids.*' => ['bail', 'required', 'integer', 'distinct', function (string $attribute, mixed $value, Closure $fail): void {
+                $eligible = User::whereKey($value)
+                    ->where('school_id', School::activeOrFail()->id)
+                    ->where('is_active', true)
+                    ->whereHas('roles', fn ($query) => $query->where('name', 'wali_santri'))
+                    ->exists();
+                if (! $eligible) {
+                    $fail('Akun wali tidak tersedia.');
+                }
+            }],
         ];
     }
 }

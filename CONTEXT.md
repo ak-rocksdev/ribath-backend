@@ -100,6 +100,15 @@ Satuan dasar hafalan. Satu juz dihitung 20 halaman untuk konversi input; boleh s
 Murid pesantren.
 _Avoid_: murid, siswa, student (di UI)
 
+**Akun Wali**:
+Akun yang dapat diberi akses sebagai wali kepada satu atau lebih **Santri**; akun ini bisa belum terhubung ke santri mana pun.
+
+**Kontak Orang Tua**:
+Informasi orang tua yang dicatat untuk seorang **Santri**; keberadaannya tidak otomatis berarti ada **Akun Wali** atau hak akses.
+
+**Hubungan Wali–Santri**:
+Hubungan yang memberi satu **Akun Wali** akses sebagai wali kepada satu **Santri**. Satu akun dapat terhubung ke beberapa santri dan satu santri dapat terhubung ke beberapa akun.
+
 **Ustadz** (`Teacher`):
 Pengajar yang tercantum di Jadwal Mengajar.
 _Avoid_: guru (di UI), pengajar
@@ -115,3 +124,14 @@ _Avoid_: scope, kelas saya, hak akses guru
 **Pembimbing Tahfizh**:
 Ustadz yang ditetapkan pada Target Hafalan seorang Santri; ia menyimak Setoran dan Murajaah serta menginput UAS Tahfizh santri tersebut.
 _Avoid_: musyrif, penyimak (sebagai nama peran)
+
+## Keuangan Portal Wali
+
+**Tagihan** (`Bill`):
+Kewajiban bayar seorang Santri untuk suatu biaya. Sisa Tagihan berkurang karena Pembayaran Tercatat, bukan karena unggahan bukti.
+
+**Pengajuan Bukti Pembayaran**:
+Klaim transfer dari Akun Wali untuk satu Tagihan, disertai bukti. Menunggu Verifikasi sampai pengurus menyetujui atau menolak; belum merupakan Pembayaran Tercatat.
+
+**Pembayaran Tercatat** (`StudentPayment`):
+Pembayaran yang telah dibukukan terhadap Tagihan dan menjadi pemasukan di Buku Kas, baik dicatat langsung oleh pengurus maupun berasal dari pengajuan yang disetujui.

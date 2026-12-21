@@ -2,8 +2,9 @@
 
 namespace App\Services;
 
-use App\Models\Student;
 use App\Models\ImpersonationSession;
+use App\Models\School;
+use App\Models\Student;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -158,11 +159,18 @@ class AuthService
      */
     private function linkedChildrenSummary(User $user): array
     {
+        $schoolId = School::where('is_active', true)->value('id');
+        if ($schoolId === null || $user->school_id !== $schoolId || ! $user->roles()->where('name', 'wali_santri')->exists()) {
+            return [];
+        }
+
         return $user->guardianStudents()
+            ->where('students.school_id', $schoolId)
+            ->wherePivot('school_id', $schoolId)
             ->with('classLevel')
-            ->orderBy('entry_date')
-            ->orderBy('full_name')
-            ->orderBy('id')
+            ->orderBy('students.entry_date')
+            ->orderBy('students.full_name')
+            ->orderBy('students.id')
             ->get()
             ->map(fn (Student $child): array => [
                 'id' => $child->id,

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -51,9 +52,11 @@ class User extends Authenticatable
         return $this->belongsTo(School::class);
     }
 
-    public function guardianStudents(): HasMany
+    public function guardianStudents(): BelongsToMany
     {
-        return $this->hasMany(Student::class, 'guardian_user_id');
+        return $this->belongsToMany(Student::class, 'guardian_student')
+            ->withPivot('school_id')
+            ->withTimestamps();
     }
 
     public function teacher(): HasOne

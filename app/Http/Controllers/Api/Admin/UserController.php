@@ -9,11 +9,14 @@ use App\Http\Requests\Admin\StoreUserRequest;
 use App\Http\Requests\Admin\UpdateUserRequest;
 use App\Models\User;
 use App\Services\UserService;
+use App\Traits\EnsuresActiveSchoolTenancy;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class UserController extends Controller
 {
+    use EnsuresActiveSchoolTenancy;
+
     public function __construct(
         private UserService $userService
     ) {}
@@ -66,6 +69,7 @@ class UserController extends Controller
 
     public function relationships(User $user): JsonResponse
     {
+        $this->ensureBelongsToActiveSchool($user);
         $relationships = $this->userService->getRelationships($user);
 
         return $this->successResponse($relationships, 'User relationships retrieved');

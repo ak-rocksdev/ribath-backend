@@ -74,7 +74,7 @@ test('notes is not required for profile completeness', function () {
 // -------------------------------------------------------
 
 test('show endpoint includes is_profile_complete and incomplete_fields', function () {
-    $student = Student::factory()->incompleteProfile()->create();
+    $student = Student::factory()->incompleteProfile()->create(['school_id' => School::activeOrFail()->id]);
 
     $response = $this->actingAs($this->admin)
         ->getJson("/api/v1/students/{$student->id}");
@@ -89,8 +89,8 @@ test('show endpoint includes is_profile_complete and incomplete_fields', functio
 });
 
 test('list endpoint includes is_profile_complete and incomplete_fields', function () {
-    Student::factory()->profileComplete()->create();
-    Student::factory()->incompleteProfile()->create();
+    Student::factory()->profileComplete()->create(['school_id' => School::activeOrFail()->id]);
+    Student::factory()->incompleteProfile()->create(['school_id' => School::activeOrFail()->id]);
 
     $response = $this->actingAs($this->admin)
         ->getJson('/api/v1/students');
@@ -98,6 +98,7 @@ test('list endpoint includes is_profile_complete and incomplete_fields', functio
     $response->assertOk();
 
     $data = $response->json('data');
+    expect($data)->toHaveCount(2);
     foreach ($data as $student) {
         expect($student)->toHaveKeys(['is_profile_complete', 'incomplete_fields']);
     }
@@ -204,7 +205,7 @@ test('profile_completion_status_label returns correct labels', function () {
 });
 
 test('show endpoint includes profile_completion_status_label', function () {
-    $student = Student::factory()->create();
+    $student = Student::factory()->create(['school_id' => School::activeOrFail()->id]);
 
     $response = $this->actingAs($this->admin)
         ->getJson("/api/v1/students/{$student->id}");

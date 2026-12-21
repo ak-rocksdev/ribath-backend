@@ -12,12 +12,11 @@ class StudentService
 {
     private const RELATION_KEYS = ['parents', 'health', 'education_history', 'religious_profile', 'additional_info'];
 
-    private const ALL_RELATIONS = ['guardian', 'registration', 'parents', 'health', 'educationHistory', 'religiousProfile', 'additionalInfo', 'documents'];
+    private const ALL_RELATIONS = ['registration', 'parents', 'health', 'educationHistory', 'religiousProfile', 'additionalInfo', 'documents'];
 
     public function listStudents(array $filters): LengthAwarePaginator
     {
-        $query = Student::with([
-            'guardian',
+        $query = Student::where('school_id', School::activeOrFail()->id)->with([
             'registration',
             'documents' => fn ($q) => $q->where('document_type', 'foto'),
         ]);
@@ -53,10 +52,17 @@ class StudentService
         $data['school_id'] = $activeSchool->id;
         $this->resolveClassLevelId($data, $activeSchool->id);
 
-        $student = Student::create($data);
-        $this->syncProfileCompletionTimestamp($student);
+        return DB::transaction(function () use ($data, $activeSchool) {
+            $guardianIds = $data['guardian_user_ids'] ?? [];
+            unset($data['guardian_user_ids']);
+            $student = Student::create($data);
+            foreach ($guardianIds as $guardianId) {
+                $student->guardians()->attach($guardianId, ['school_id' => $activeSchool->id]);
+            }
+            $this->syncProfileCompletionTimestamp($student);
 
-        return $student->load(['guardian', 'registration']);
+            return $student->load('registration');
+        });
     }
 
     public function updateStudent(Student $student, array $data): Student
@@ -117,7 +123,7 @@ class StudentService
     {
         $student->update(['status' => $status]);
 
-        return $student->fresh()->load(['guardian', 'registration']);
+        return $student->fresh()->load('registration');
     }
 
     /**

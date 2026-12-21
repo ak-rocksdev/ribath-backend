@@ -99,6 +99,25 @@ class TeachingScheduleService
             ->values();
     }
 
+    /**
+     * The active Jadwal Mengajar one Kelas attends in one Semester Akademik,
+     * combined-class schedules included, in timetable order (Senin–Ahad, then
+     * slot order). Jadwal Anak reads a child's week through this.
+     */
+    public function listActiveSchedulesForClassLevel(string $classLevelId, string $academicYearId, int $semester): Collection
+    {
+        return TeachingSchedule::query()
+            ->where('school_id', School::activeOrFail()->id)
+            ->where('academic_year_id', $academicYearId)
+            ->where('semester', $semester)
+            ->where('is_active', true)
+            ->whereHas('classLevels', fn ($query) => $query->whereKey($classLevelId))
+            ->with(['timeSlot:id,label,type,start_time,end_time,sort_order', 'subjectBook:id,title', 'teacher:id,full_name'])
+            ->get()
+            ->sort(fn (TeachingSchedule $first, TeachingSchedule $second) => $this->compareSchedules($first, $second))
+            ->values();
+    }
+
     public function createSchedule(array $data): TeachingSchedule
     {
         $school = School::activeOrFail();

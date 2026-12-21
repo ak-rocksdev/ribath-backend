@@ -73,7 +73,7 @@ test('pengurus_pesantren can access students', function () {
 // List Students
 test('list students returns paginated results', function () {
     $admin = createStudentAdmin();
-    Student::factory()->count(20)->create();
+    Student::factory()->state(['school_id' => School::activeOrFail()->id])->count(20)->create();
 
     $response = $this->actingAs($admin)
         ->getJson('/api/v1/students')
@@ -85,8 +85,8 @@ test('list students returns paginated results', function () {
 
 test('list students can search by full_name', function () {
     $admin = createStudentAdmin();
-    Student::factory()->create(['full_name' => 'Ahmad Unique Name']);
-    Student::factory()->count(5)->create();
+    Student::factory()->state(['school_id' => School::activeOrFail()->id])->create(['full_name' => 'Ahmad Unique Name']);
+    Student::factory()->state(['school_id' => School::activeOrFail()->id])->count(5)->create();
 
     $response = $this->actingAs($admin)
         ->getJson('/api/v1/students?search=Ahmad Unique')
@@ -97,8 +97,8 @@ test('list students can search by full_name', function () {
 
 test('list students can filter by status', function () {
     $admin = createStudentAdmin();
-    Student::factory()->count(3)->create(['status' => 'active']);
-    Student::factory()->count(2)->graduated()->create();
+    Student::factory()->state(['school_id' => School::activeOrFail()->id])->count(3)->create(['status' => 'active']);
+    Student::factory()->state(['school_id' => School::activeOrFail()->id])->count(2)->graduated()->create();
 
     $response = $this->actingAs($admin)
         ->getJson('/api/v1/students?status=graduated')
@@ -109,9 +109,9 @@ test('list students can filter by status', function () {
 
 test('list students can filter by class_level', function () {
     $admin = createStudentAdmin();
-    Student::factory()->create(['class_level' => 'tamhidi']);
-    Student::factory()->create(['class_level' => 'ibtida_1']);
-    Student::factory()->create(['class_level' => 'tamhidi']);
+    Student::factory()->state(['school_id' => School::activeOrFail()->id])->create(['class_level' => 'tamhidi']);
+    Student::factory()->state(['school_id' => School::activeOrFail()->id])->create(['class_level' => 'ibtida_1']);
+    Student::factory()->state(['school_id' => School::activeOrFail()->id])->create(['class_level' => 'tamhidi']);
 
     $response = $this->actingAs($admin)
         ->getJson('/api/v1/students?class_level=tamhidi')
@@ -122,8 +122,8 @@ test('list students can filter by class_level', function () {
 
 test('list students can filter by program', function () {
     $admin = createStudentAdmin();
-    Student::factory()->count(3)->create(['program' => 'tahfidz']);
-    Student::factory()->count(2)->create(['program' => 'regular']);
+    Student::factory()->state(['school_id' => School::activeOrFail()->id])->count(3)->create(['program' => 'tahfidz']);
+    Student::factory()->state(['school_id' => School::activeOrFail()->id])->count(2)->create(['program' => 'regular']);
 
     $response = $this->actingAs($admin)
         ->getJson('/api/v1/students?program=tahfidz')
@@ -193,19 +193,20 @@ test('create student resolves class_level_id from the class_level slug', functio
 
 test('create student with guardian link', function () {
     $admin = createStudentAdmin();
-    $guardian = User::factory()->create();
+    $guardian = User::factory()->create(['school_id' => School::activeOrFail()->id]);
+    $guardian->assignRole('wali_santri');
 
-    $this->actingAs($admin)
+    $response = $this->actingAs($admin)
         ->postJson('/api/v1/students', [
             'full_name' => 'Student With Guardian',
             'birth_date' => '2010-05-15',
             'gender' => 'P',
             'program' => 'regular',
             'entry_date' => '2026-01-15',
-            'guardian_user_id' => $guardian->id,
+            'guardian_user_ids' => [$guardian->id],
         ])
-        ->assertStatus(201)
-        ->assertJsonPath('data.guardian_user_id', $guardian->id);
+        ->assertStatus(201);
+    $this->assertDatabaseHas('guardian_student', ['student_id' => $response->json('data.id'), 'user_id' => $guardian->id]);
 });
 
 test('create student validates required fields', function () {
@@ -251,8 +252,9 @@ test('create student validates class_level values', function () {
 // Show Student
 test('show student with relations', function () {
     $admin = createStudentAdmin();
-    $guardian = User::factory()->create();
-    $student = Student::factory()->create(['guardian_user_id' => $guardian->id]);
+    $guardian = User::factory()->create(['school_id' => School::activeOrFail()->id]);
+    $student = createActiveSchoolStudent();
+    $student->guardians()->attach($guardian->id, ['school_id' => $student->school_id]);
 
     $response = $this->actingAs($admin)
         ->getJson("/api/v1/students/{$student->id}")
@@ -260,12 +262,12 @@ test('show student with relations', function () {
         ->assertJsonPath('success', true)
         ->assertJsonPath('data.id', $student->id);
 
-    expect($response->json('data.guardian'))->not->toBeNull();
+    $response->assertJsonMissingPath('data.guardian');
 });
 
 test('show student includes all profile relationships', function () {
     $admin = createStudentAdmin();
-    $student = Student::factory()->create();
+    $student = Student::factory()->state(['school_id' => School::activeOrFail()->id])->create();
 
     $student->parents()->create(['relation' => 'father', 'name' => 'Ahmad', 'phone' => '08111']);
     $student->parents()->create(['relation' => 'mother', 'name' => 'Fatimah', 'phone' => '08222']);
@@ -321,7 +323,7 @@ test('update student resolves class_level_id from the class_level slug', functio
     $admin = createStudentAdmin();
     $activeSchool = School::where('is_active', true)->firstOrFail();
     $classLevel = ClassLevel::where('school_id', $activeSchool->id)->where('slug', 'ibtida_1')->firstOrFail();
-    $student = Student::factory()->create(['school_id' => $activeSchool->id, 'class_level' => 'tamhidi', 'class_level_id' => null]);
+    $student = Student::factory()->state(['school_id' => School::activeOrFail()->id])->create(['school_id' => $activeSchool->id, 'class_level' => 'tamhidi', 'class_level_id' => null]);
 
     $this->actingAs($admin)
         ->putJson("/api/v1/students/{$student->id}", [
@@ -405,7 +407,7 @@ test('update nested relations upserts existing data', function () {
 // Delete Student
 test('soft delete student', function () {
     $admin = createStudentAdmin();
-    $student = Student::factory()->create();
+    $student = Student::factory()->state(['school_id' => School::activeOrFail()->id])->create();
 
     $this->actingAs($admin)
         ->deleteJson("/api/v1/students/{$student->id}")
@@ -419,7 +421,7 @@ test('soft delete student', function () {
 // Status Updates
 test('update student status to graduated', function () {
     $admin = createStudentAdmin();
-    $student = Student::factory()->create(['status' => 'active']);
+    $student = Student::factory()->state(['school_id' => School::activeOrFail()->id])->create(['status' => 'active']);
 
     $this->actingAs($admin)
         ->patchJson("/api/v1/students/{$student->id}/status", [
@@ -431,7 +433,7 @@ test('update student status to graduated', function () {
 
 test('update student status to transferred', function () {
     $admin = createStudentAdmin();
-    $student = Student::factory()->create(['status' => 'active']);
+    $student = Student::factory()->state(['school_id' => School::activeOrFail()->id])->create(['status' => 'active']);
 
     $this->actingAs($admin)
         ->patchJson("/api/v1/students/{$student->id}/status", [
@@ -443,7 +445,7 @@ test('update student status to transferred', function () {
 
 test('update student status to withdrawn', function () {
     $admin = createStudentAdmin();
-    $student = Student::factory()->create(['status' => 'active']);
+    $student = Student::factory()->state(['school_id' => School::activeOrFail()->id])->create(['status' => 'active']);
 
     $this->actingAs($admin)
         ->patchJson("/api/v1/students/{$student->id}/status", [
@@ -455,7 +457,7 @@ test('update student status to withdrawn', function () {
 
 test('invalid status is rejected', function () {
     $admin = createStudentAdmin();
-    $student = Student::factory()->create();
+    $student = Student::factory()->state(['school_id' => School::activeOrFail()->id])->create();
 
     $this->actingAs($admin)
         ->patchJson("/api/v1/students/{$student->id}/status", [

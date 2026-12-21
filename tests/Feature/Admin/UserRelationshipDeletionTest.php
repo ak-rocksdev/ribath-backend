@@ -50,7 +50,7 @@ function createAdminWithUserPermissions(): User
 
 test('get user relationships returns teacher data when linked', function () {
     $admin = createAdminWithUserPermissions();
-    $targetUser = User::factory()->create();
+    $targetUser = User::factory()->create(['school_id' => $this->school->id]);
     $teacher = Teacher::factory()->create([
         'school_id' => $this->school->id,
         'user_id' => $targetUser->id,
@@ -67,11 +67,11 @@ test('get user relationships returns teacher data when linked', function () {
 
 test('get user relationships returns guardian students when linked', function () {
     $admin = createAdminWithUserPermissions();
-    $guardianUser = User::factory()->create();
+    $guardianUser = User::factory()->create(['school_id' => $this->school->id]);
     $student = Student::factory()->create([
-        'guardian_user_id' => $guardianUser->id,
         'school_id' => $this->school->id,
     ]);
+    $student->guardians()->attach($guardianUser->id, ['school_id' => $this->school->id]);
 
     $response = $this->actingAs($admin)->getJson("/api/v1/users/{$guardianUser->id}/relationships");
 
@@ -83,7 +83,7 @@ test('get user relationships returns guardian students when linked', function ()
 
 test('get user relationships returns empty when no relationships', function () {
     $admin = createAdminWithUserPermissions();
-    $targetUser = User::factory()->create();
+    $targetUser = User::factory()->create(['school_id' => $this->school->id]);
 
     $response = $this->actingAs($admin)->getJson("/api/v1/users/{$targetUser->id}/relationships");
 
