@@ -2,6 +2,11 @@
 
 Guidance for Claude Code in this repository.
 
+## Agent context
+
+- For domain terminology and architectural decisions, read `docs/agents/domain.md`.
+- For GitHub issue workflows and cross-repo tracking, read `docs/agents/issue-tracker.md`.
+
 ## Project
 
 REST API for **Ribath Masjid Hub** (pesantren management for Ribath Masjid Riyadh Solo), replacing the original Supabase backend. Consumed by the React SPA in the sibling repo `ribath-masjid-hub` and, later, a mobile app — so endpoints stay stateless (Sanctum tokens), list endpoints paginate, file uploads work for web and mobile, and events that need live updates implement `ShouldBroadcast`.
