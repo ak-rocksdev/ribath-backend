@@ -14,7 +14,7 @@ Stack: Laravel 12, PostgreSQL 16, Sanctum, Spatie Permission, Reverb, spatie/lar
 
 In production. Built here: auth, users/roles, school profile, master data (tahun ajaran, kelas, mapel/kitab, jam pelajaran, ustadz), PSB, santri, jadwal (+ PDF export), keuangan (fee types/schedules, per-student fee assignments and exceptions, bills, payments, buku kas), notifications.
 
-Not yet built here (still on Supabase in the frontend): absensi, nilai, tahfidz, landing-page content, wali-santri portal.
+Laravel also has academic endpoints for absensi, nilai, tahfidz, and report cards, but the wali-santri frontend still uses Supabase for those features. Wali login and the dashboard's linked-children summary use Laravel; the rest of the portal is not yet fully migrated. Landing-page content still uses Supabase in the frontend. Do not assume historical data has been migrated.
 
 The end state is Laravel only, with no Supabase dependencies: the frontend must eventually remove `@supabase/*` packages, `VITE_SUPABASE_*` variables, `src/integrations/supabase/`, and `supabase/migrations/`. Migrate one feature at a time, improving the old design and adding features as requested. Once a feature moves to Laravel, remove its Supabase code in the same PR; keep one Laravel path, not parallel paths.
 
