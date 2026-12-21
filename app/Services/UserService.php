@@ -174,7 +174,11 @@ class UserService
 
     public function getRelationships(User $user): array
     {
-        $user->load(['teacher', 'guardianStudents']);
+        $schoolId = School::activeOrFail()->id;
+        $user->load([
+            'teacher' => fn ($query) => $query->where('school_id', $schoolId),
+            'guardianStudents' => fn ($query) => $query->where('students.school_id', $schoolId)->where('guardian_student.school_id', $schoolId),
+        ]);
 
         return [
             'teacher' => $user->teacher ? [

@@ -41,8 +41,8 @@ class StudentController extends Controller
 
     public function show(Student $student): JsonResponse
     {
+        $this->ensureBelongsToActiveSchool($student);
         $student->load([
-            'guardian',
             'registration',
             'parents',
             'health',

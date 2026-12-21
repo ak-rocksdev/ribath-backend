@@ -168,23 +168,26 @@ function waliDenganAnak(array $atribusiAnak = []): array
     $wali = User::factory()->create([
         'email' => 'wali@test.com',
         'password' => bcrypt('password123'),
+        'school_id' => $kelas->school_id,
     ]);
+    Role::firstOrCreate(['name' => 'wali_santri']);
+    $wali->assignRole('wali_santri');
 
     $anak = Student::factory()->create(array_merge([
         'school_id' => $kelas->school_id,
-        'guardian_user_id' => $wali->id,
         'class_level_id' => $kelas->id,
         'full_name' => 'Muhammad Abdurrahman Gesit',
         'program' => 'regular',
         'status' => 'active',
         'entry_date' => '2026-06-17',
     ], $atribusiAnak));
+    $anak->guardians()->attach($wali->id, ['school_id' => $kelas->school_id]);
 
     return [$wali, $anak, $kelas];
 }
 
 test('login membawa daftar anak milik wali', function () {
-    [$wali] = waliDenganAnak();
+    [$wali, $anak] = waliDenganAnak();
 
     $response = $this->postJson('/api/v1/auth/login', [
         'email' => $wali->email,
@@ -198,7 +201,7 @@ test('login membawa daftar anak milik wali', function () {
         ->assertJsonPath('data.user.children.0.program', 'regular')
         ->assertJsonPath('data.user.children.0.status', 'active')
         ->assertJsonPath('data.user.children.0.entry_date', '2026-06-17')
-        ->assertJsonPath('data.user.children.0.id', Student::where('guardian_user_id', $wali->id)->value('id'));
+        ->assertJsonPath('data.user.children.0.id', $anak->id);
 });
 
 test('auth/me membawa daftar anak yang sama', function () {
@@ -222,11 +225,11 @@ test('wali dengan dua anak mendapat keduanya, terurut berdasarkan tanggal masuk'
 
     $adik = Student::factory()->create([
         'school_id' => $kelas->school_id,
-        'guardian_user_id' => $wali->id,
         'class_level_id' => $kelas->id,
         'full_name' => 'Adik Masuk Belakangan',
         'entry_date' => '2026-09-01',
     ]);
+    $adik->guardians()->attach($wali->id, ['school_id' => $kelas->school_id]);
     $adik->forceFill(['created_at' => now()->subYear()])->save();
 
     $response = $this->actingAs($wali)->getJson('/api/v1/auth/me');
@@ -242,13 +245,13 @@ test('dua anak yang masuk pada hari sama diurutkan berdasarkan nama', function (
         'entry_date' => '2026-06-17',
     ]);
 
-    Student::factory()->create([
+    $anakKedua = Student::factory()->create([
         'school_id' => $kelas->school_id,
-        'guardian_user_id' => $wali->id,
         'class_level_id' => $kelas->id,
         'full_name' => 'Abdullah',
         'entry_date' => '2026-06-17',
     ]);
+    $anakKedua->guardians()->attach($wali->id, ['school_id' => $kelas->school_id]);
 
     $response = $this->actingAs($wali)->getJson('/api/v1/auth/me');
 
@@ -259,13 +262,13 @@ test('dua anak yang masuk pada hari sama diurutkan berdasarkan nama', function (
 test('anak wali lain tidak ikut terbawa', function () {
     [$wali, , $kelas] = waliDenganAnak();
 
-    $waliLain = User::factory()->create(['email' => 'wali-lain@test.com']);
-    Student::factory()->create([
+    $waliLain = User::factory()->create(['email' => 'wali-lain@test.com', 'school_id' => $kelas->school_id]);
+    $anakLain = Student::factory()->create([
         'school_id' => $kelas->school_id,
-        'guardian_user_id' => $waliLain->id,
         'class_level_id' => $kelas->id,
         'full_name' => 'Anak Wali Lain',
     ]);
+    $anakLain->guardians()->attach($waliLain->id, ['school_id' => $kelas->school_id]);
 
     $response = $this->actingAs($wali)->getJson('/api/v1/auth/me');
 
@@ -280,7 +283,6 @@ test('santri yang akunnya sendiri milik wali tidak dianggap anaknya', function (
 
     Student::factory()->create([
         'school_id' => $kelas->school_id,
-        'guardian_user_id' => null,
         'user_id' => $wali->id,
         'class_level_id' => $kelas->id,
         'full_name' => 'Santri Pemilik Akun',
@@ -301,12 +303,13 @@ test('akun tanpa anak tertaut mendapat children kosong, bukan null', function ()
 test('santri yang dihapus tidak ikut, santri lulus tetap ikut', function () {
     [$wali, $anak, $kelas] = waliDenganAnak(['status' => 'graduated']);
 
-    Student::factory()->create([
+    $deletedChild = Student::factory()->create([
         'school_id' => $kelas->school_id,
-        'guardian_user_id' => $wali->id,
         'class_level_id' => $kelas->id,
         'full_name' => 'Santri Yang Dihapus',
-    ])->delete();
+    ]);
+    $deletedChild->guardians()->attach($wali->id, ['school_id' => $kelas->school_id]);
+    $deletedChild->delete();
 
     $response = $this->actingAs($wali)->getJson('/api/v1/auth/me');
 

@@ -38,7 +38,7 @@ class UpdateStudentRequest extends FormRequest
             'class_level' => ['nullable', 'string', Rule::exists('class_levels', 'slug')->where('school_id', $activeSchool->id)],
             'address' => ['nullable', 'string', 'max:500'],
             'notes' => ['nullable', 'string'],
-            'guardian_user_id' => ['nullable', 'exists:users,id'],
+            'guardian_user_id' => ['missing'],
 
             // Parents (nested)
             'parents' => ['nullable', 'array'],

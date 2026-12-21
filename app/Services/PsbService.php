@@ -78,7 +78,6 @@ class PsbService
             $student = Student::create([
                 'school_id' => $registration->school_id,
                 'registration_id' => $registration->id,
-                'guardian_user_id' => $guardianUser?->id,
                 'full_name' => $registration->full_name,
                 'birth_place' => $registration->birth_place,
                 'birth_date' => $registration->birth_date,
@@ -89,6 +88,10 @@ class PsbService
                 'status' => 'active',
                 'entry_date' => $entryDate,
             ]);
+
+            if ($guardianUser !== null) {
+                $student->guardians()->attach($guardianUser->id, ['school_id' => $registration->school_id]);
+            }
 
             // Snapshot tarif locked per FR-009. Hard-fails (DomainException → 422)
             // jika AY aktif ≠ 1 — admin wajib fix AY config dulu sebelum approve.
@@ -104,6 +107,8 @@ class PsbService
                 $registration->period->increment('enrolled_count');
             }
 
+            // Compatibility projection for the PSB acceptance response only.
+            $student->setAttribute('guardian_user_id', $guardianUser?->id);
             $result = [
                 'student' => $student,
                 'registration' => $registration->fresh(),

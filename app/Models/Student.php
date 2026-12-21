@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -15,8 +16,11 @@ class Student extends Model
     use HasFactory, HasUuids, SoftDeletes;
 
     const STATUS_ACTIVE = 'active';
+
     const STATUS_GRADUATED = 'graduated';
+
     const STATUS_TRANSFERRED = 'transferred';
+
     const STATUS_WITHDRAWN = 'withdrawn';
 
     const STATUSES = [
@@ -40,7 +44,6 @@ class Student extends Model
     protected $fillable = [
         'school_id',
         'registration_id',
-        'guardian_user_id',
         'user_id',
         'full_name',
         'nik',
@@ -140,9 +143,11 @@ class Student extends Model
         return $this->belongsTo(Registration::class, 'registration_id');
     }
 
-    public function guardian(): BelongsTo
+    public function guardians(): BelongsToMany
     {
-        return $this->belongsTo(User::class, 'guardian_user_id');
+        return $this->belongsToMany(User::class, 'guardian_student')
+            ->withPivot('school_id')
+            ->withTimestamps();
     }
 
     public function user(): BelongsTo

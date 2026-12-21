@@ -13,7 +13,8 @@ test('seeder creates roles and permissions', function () {
     expect(Role::where('name', 'super_admin')->exists())->toBeTrue()
         ->and(Role::where('name', 'pengurus_pesantren')->exists())->toBeTrue()
         ->and(Role::where('name', 'ustadz')->exists())->toBeTrue()
-        ->and(Role::count())->toBe(3);
+        ->and(Role::where('name', 'wali_santri')->exists())->toBeTrue()
+        ->and(Role::count())->toBe(4);
 
     expect(Permission::where('name', 'view-users')->exists())->toBeTrue()
         ->and(Permission::where('name', 'create-users')->exists())->toBeTrue()
@@ -44,6 +45,7 @@ test('seeder creates roles and permissions', function () {
         ->and(Permission::where('name', 'manage-subject-categories')->exists())->toBeTrue()
         ->and(Permission::where('name', 'view-schedules')->exists())->toBeTrue()
         ->and(Permission::where('name', 'manage-schedules')->exists())->toBeTrue()
+        ->and(Permission::where('name', 'view-own-child-schedules')->exists())->toBeTrue()
         ->and(Permission::where('name', 'manage-school-profile')->exists())->toBeTrue()
         ->and(Permission::where('name', 'view-cashbook')->exists())->toBeTrue()
         ->and(Permission::where('name', 'manage-cashbook')->exists())->toBeTrue()
@@ -65,7 +67,7 @@ test('seeder creates roles and permissions', function () {
         ->and(Permission::where('name', 'manage-own-attendance')->exists())->toBeTrue()
         ->and(Permission::where('name', 'view-own-memorization')->exists())->toBeTrue()
         ->and(Permission::where('name', 'manage-own-memorization')->exists())->toBeTrue()
-        ->and(Permission::count())->toBe(50);
+        ->and(Permission::count())->toBe(51);
 });
 
 test('seeder assigns permissions to pengurus_pesantren', function () {
@@ -133,6 +135,15 @@ test('seeder gives the ustadz role only the own-scope permissions and view-acade
     ]);
 });
 
+test('seeder grants wali schedule permission without removing existing permissions', function () {
+    $this->seed(RolePermissionSeeder::class);
+    $wali = Role::findByName('wali_santri');
+    $wali->givePermissionTo('view-students');
+    $this->seed(RolePermissionSeeder::class);
+    expect($wali->fresh()->hasPermissionTo('view-own-child-schedules'))->toBeTrue()
+        ->and($wali->fresh()->hasPermissionTo('view-students'))->toBeTrue();
+});
+
 test('seeder creates the ustadz role on the same guard as the other roles', function () {
     $this->seed(RolePermissionSeeder::class);
 
@@ -172,8 +183,8 @@ test('seeder is idempotent', function () {
     $this->seed(RolePermissionSeeder::class);
     $this->seed(RolePermissionSeeder::class);
 
-    expect(Role::count())->toBe(3)
-        ->and(Permission::count())->toBe(50)
+    expect(Role::count())->toBe(4)
+        ->and(Permission::count())->toBe(51)
         ->and(Role::findByName('ustadz')->permissions()->count())->toBe(7)
         ->and(User::where('email', 'akhabsy110@gmail.com')->count())->toBe(1);
 });
@@ -207,8 +218,8 @@ test('in production without SEED_ADMIN_PASSWORD no admin is created, while roles
 
     expect(User::where('email', 'akhabsy110@gmail.com')->exists())->toBeFalse()
         ->and(User::count())->toBe(0)
-        ->and(Role::count())->toBe(3)
-        ->and(Permission::count())->toBe(50);
+        ->and(Role::count())->toBe(4)
+        ->and(Permission::count())->toBe(51);
 
     seedRolesAndPermissionsIn($this, 'production', '');
 
