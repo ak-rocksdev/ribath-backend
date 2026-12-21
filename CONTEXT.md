@@ -100,6 +100,15 @@ Satuan dasar hafalan. Satu juz dihitung 20 halaman untuk konversi input; boleh s
 Murid pesantren.
 _Avoid_: murid, siswa, student (di UI)
 
+**Akun Wali**:
+Akun yang dapat diberi akses sebagai wali kepada satu atau lebih **Santri**; akun ini bisa belum terhubung ke santri mana pun.
+
+**Kontak Orang Tua**:
+Informasi orang tua yang dicatat untuk seorang **Santri**; keberadaannya tidak otomatis berarti ada **Akun Wali** atau hak akses.
+
+**Hubungan Wali–Santri**:
+Hubungan yang memberi satu **Akun Wali** akses sebagai wali kepada satu **Santri**. Satu akun dapat terhubung ke beberapa santri dan satu santri dapat terhubung ke beberapa akun.
+
 **Ustadz** (`Teacher`):
 Pengajar yang tercantum di Jadwal Mengajar.
 _Avoid_: guru (di UI), pengajar
