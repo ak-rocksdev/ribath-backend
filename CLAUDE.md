@@ -63,6 +63,11 @@ For a feature not built yet, study the Supabase version — schema in the fronte
 - Schema changes: `php artisan migrate`. `migrate:fresh`, `migrate:refresh`, `migrate:reset` and `db:wipe` are blocked unless `DB_ALLOW_DESTRUCTIVE=true`; for a clean slate use `php artisan db:reset-local --seed` (interactive).
 - `DatabaseSeeder`: school, class levels, roles/permissions + default admin, subject categories, time slots.
 
+## Branches
+
+- `develop` is the integration branch and what the dev preview on ksg-vps (`api.ribath.ksgdev.cloud`) runs. Work happens on `bot/<topic>` (agents) or a feature branch, and is merged into `develop` with `git merge --no-ff` and pushed; no pull requests.
+- `main` is the production release line. Code reaches it only as a merge of `develop` into `main`, on an explicit admin instruction, as part of a release. Merging into backend `main` does not deploy by itself (`deploy.sh` below does), but the frontend's `main` auto-deploys, so a release that needs new endpoints or migrations goes backend first: merge, deploy with `--migrate`, then the frontend.
+
 ## Deployment (production VPS)
 
 API at `https://apiribath.hyperscore.cloud`, Capistrano-style under `/srv/www/ribath-backend/` (`releases/`, `current` symlink, `shared/env/.env`, `shared/storage/`, `backups/`). SSH: `ak_rocks@103.157.97.233` (key auth).
