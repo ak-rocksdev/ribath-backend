@@ -124,3 +124,14 @@ _Avoid_: scope, kelas saya, hak akses guru
 **Pembimbing Tahfizh**:
 Ustadz yang ditetapkan pada Target Hafalan seorang Santri; ia menyimak Setoran dan Murajaah serta menginput UAS Tahfizh santri tersebut.
 _Avoid_: musyrif, penyimak (sebagai nama peran)
+
+## Keuangan Portal Wali
+
+**Tagihan** (`Bill`):
+Kewajiban bayar seorang Santri untuk suatu biaya. Sisa Tagihan berkurang karena Pembayaran Tercatat, bukan karena unggahan bukti.
+
+**Pengajuan Bukti Pembayaran**:
+Klaim transfer dari Akun Wali untuk satu Tagihan, disertai bukti. Menunggu Verifikasi sampai pengurus menyetujui atau menolak; belum merupakan Pembayaran Tercatat.
+
+**Pembayaran Tercatat** (`StudentPayment`):
+Pembayaran yang telah dibukukan terhadap Tagihan dan menjadi pemasukan di Buku Kas, baik dicatat langsung oleh pengurus maupun berasal dari pengajuan yang disetujui.
