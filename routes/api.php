@@ -302,7 +302,8 @@ Route::prefix('v1')->group(function () {
         Route::get('/bills', [ChildFinanceController::class, 'bills']);
         Route::get('/payments', [ChildFinanceController::class, 'payments']);
         Route::get('/payment-proof-submissions', [ChildPaymentProofSubmissionController::class, 'index']);
-        Route::post('/bills/{bill}/payment-proof-submissions', [ChildPaymentProofSubmissionController::class, 'store']);
+        Route::post('/bills/{bill}/payment-proof-submissions', [ChildPaymentProofSubmissionController::class, 'store'])
+            ->middleware('throttle:10,1');
         Route::get('/payment-proof-submissions/{submission}/proof', [ChildPaymentProofSubmissionController::class, 'proof']);
     });
 

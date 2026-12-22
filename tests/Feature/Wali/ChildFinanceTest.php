@@ -4,6 +4,7 @@ use App\Models\AcademicYear;
 use App\Models\Bill;
 use App\Models\CashBookCategory;
 use App\Models\FeeType;
+use App\Models\PaymentProofSubmission;
 use App\Models\School;
 use App\Models\Student;
 use App\Models\StudentFeeAssignment;
@@ -102,3 +103,39 @@ test('each finance endpoint rechecks role, active school and guardian link', fun
     $this->child->delete();
     $this->getJson($url)->assertNotFound();
 })->with(['bills', 'payments']);
+
+test('open and settled views split bills, summary covers every open bill, own submission stays private', function (): void {
+    $this->travelTo(now('Asia/Jakarta')->setDate(2026, 3, 15));
+    $category = CashBookCategory::factory()->for($this->school)->create();
+    $fee = FeeType::factory()->forSchool($this->school)->create(['label' => 'SPP', 'cash_book_category_id' => $category->id]);
+    $year = AcademicYear::factory()->create(['school_id' => $this->school->id]);
+    $assignment = StudentFeeAssignment::factory()->forStudent($this->child)->forFeeType($fee)->forAcademicYear($year)->create(['locked_amount' => 300000]);
+    $overdue = Bill::factory()->forAssignment($assignment)->partial(100000)->create(['billing_period_start' => '2026-01-01', 'billing_period_end' => '2026-01-31', 'due_date' => '2026-01-10']);
+    $current = Bill::factory()->forAssignment($assignment)->pending()->create(['billing_period_start' => '2026-03-01', 'due_date' => '2026-03-20']);
+    $paid = Bill::factory()->forAssignment($assignment)->paid()->create(['billing_period_start' => '2026-02-01']);
+    Bill::factory()->forAssignment($assignment)->waived()->create(['billing_period_start' => '2025-12-01']);
+    StudentPayment::factory()->forBill($paid)->create(['payment_date' => '2026-02-05']);
+    $otherWali = User::factory()->create(['school_id' => $this->school->id]);
+    $proof = fn (Bill $bill, User $by, string $status, ?string $reason = null) => PaymentProofSubmission::create([
+        'school_id' => $this->school->id, 'bill_id' => $bill->id, 'submitted_by' => $by->id, 'amount' => 50000,
+        'payment_date' => '2026-03-01', 'proof_path' => 'payment_proof_submissions/'.Str::uuid(), 'proof_mime' => 'image/png',
+        'status' => $status, 'rejection_reason' => $reason,
+    ]);
+    $proof($overdue, $this->wali, 'rejected', 'Nominal tidak sesuai');
+    $proof($current, $otherWali, 'pending');
+
+    $open = $this->actingAs($this->wali)->getJson($this->url.'/bills?state=open')->assertOk()
+        ->assertJsonPath('meta.summary', ['open_count' => 2, 'total_remaining' => 500000, 'overdue_count' => 1]);
+    expect($open->json('data.*.id'))->toBe([$overdue->id, $current->id]);
+    $open->assertJsonPath('data.0.own_latest_submission.status', 'rejected')
+        ->assertJsonPath('data.0.own_latest_submission.rejection_reason', 'Nominal tidak sesuai')
+        ->assertJsonPath('data.0.billing_period_end', '2026-01-31')
+        // Another wali's pending proof shows only as the shared indicator.
+        ->assertJsonPath('data.1.has_pending_submission', true)->assertJsonPath('data.1.own_latest_submission', null);
+
+    $settled = $this->getJson($this->url.'/bills?state=settled&per_page=1')->assertOk()
+        ->assertJsonPath('meta.total', 2)->assertJsonPath('meta.summary.open_count', 2);
+    expect($settled->json('data.0.id'))->toBe($paid->id);
+    $this->getJson($this->url.'/bills?state=anything')->assertUnprocessable();
+    $this->getJson($this->url.'/payments')->assertOk()->assertJsonPath('data.0.billing_period_start', '2026-02-01');
+});
