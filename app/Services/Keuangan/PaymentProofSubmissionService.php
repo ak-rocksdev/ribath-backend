@@ -89,12 +89,13 @@ class PaymentProofSubmissionService
             throw $error;
         }
 
-        return $this->summary($submission);
+        return $this->summary($submission->load('bill.assignment.feeType'));
     }
 
     public function listings(User $wali, string $studentId, int $perPage): LengthAwarePaginator
     {
-        return $this->ownSubmissions($wali, $studentId)->orderByDesc('created_at')->orderByDesc('id')
+        return $this->ownSubmissions($wali, $studentId)->with(['bill.assignment.feeType'])
+            ->orderByDesc('created_at')->orderByDesc('id')
             ->paginate($perPage)->through($this->summary(...));
     }
 
@@ -133,6 +134,9 @@ class PaymentProofSubmissionService
         return [
             'id' => $submission->id,
             'bill_id' => $submission->bill_id,
+            'fee_label' => $submission->bill?->assignment?->feeType?->label,
+            'billing_period_start' => $submission->bill?->billing_period_start?->toDateString(),
+            'billing_period_end' => $submission->bill?->billing_period_end?->toDateString(),
             'amount' => $submission->amount,
             'payment_date' => $submission->payment_date->toDateString(),
             'status' => $submission->status,

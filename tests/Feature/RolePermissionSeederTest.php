@@ -67,7 +67,7 @@ test('seeder creates roles and permissions', function () {
         ->and(Permission::where('name', 'manage-own-attendance')->exists())->toBeTrue()
         ->and(Permission::where('name', 'view-own-memorization')->exists())->toBeTrue()
         ->and(Permission::where('name', 'manage-own-memorization')->exists())->toBeTrue()
-        ->and(Permission::count())->toBe(51);
+        ->and(Permission::count())->toBe(52);
 });
 
 test('seeder assigns permissions to pengurus_pesantren', function () {
@@ -184,7 +184,7 @@ test('seeder is idempotent', function () {
     $this->seed(RolePermissionSeeder::class);
 
     expect(Role::count())->toBe(4)
-        ->and(Permission::count())->toBe(51)
+        ->and(Permission::count())->toBe(52)
         ->and(Role::findByName('ustadz')->permissions()->count())->toBe(7)
         ->and(User::where('email', 'akhabsy110@gmail.com')->count())->toBe(1);
 });
@@ -219,7 +219,7 @@ test('in production without SEED_ADMIN_PASSWORD no admin is created, while roles
     expect(User::where('email', 'akhabsy110@gmail.com')->exists())->toBeFalse()
         ->and(User::count())->toBe(0)
         ->and(Role::count())->toBe(4)
-        ->and(Permission::count())->toBe(51);
+        ->and(Permission::count())->toBe(52);
 
     seedRolesAndPermissionsIn($this, 'production', '');
 

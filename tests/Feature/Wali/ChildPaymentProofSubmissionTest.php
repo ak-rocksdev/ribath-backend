@@ -49,7 +49,9 @@ test('a partial transfer is pending and its file remains private to the submitti
     $list = $this->childUrl.'/payment-proof-submissions';
     $file = $list.'/'.$submissionId.'/proof';
 
-    $this->getJson($list)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $submissionId);
+    $this->getJson($list)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $submissionId)
+        ->assertJsonPath('data.0.fee_label', $this->bill->assignment->feeType->label)
+        ->assertJsonPath('data.0.billing_period_start', $this->bill->billing_period_start->toDateString());
     $this->get($file)->assertOk()->assertHeader('Content-Type', 'image/png')->assertHeader('Cache-Control', 'no-store, private');
     $this->getJson($this->childUrl.'/payments')->assertOk()->assertJsonCount(0, 'data');
     $this->assertDatabaseCount('cash_book_entries', 0);
